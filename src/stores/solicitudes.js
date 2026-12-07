@@ -20,6 +20,75 @@ const solicitudes = crearColeccionPersistente('solicitudes')
  * cuando el productor responda.
  */
 const misSolicitudes = crearColeccionPersistente('misSolicitudes')
+/**
+ * Calcula las unidades comprometidas en solicitudes pendientes.
+ * Permite excluir una solicitud cuando se evalúa su aceptación.
+ */
+function unidadesPendientes(productoId, excluirId = null) {
+  return solicitudes.items
+    .filter((s) =>
+      s.productoId === productoId &&
+      s.estado === 'pendiente' &&
+      s.id !== excluirId
+    )
+    .reduce((total, s) => total + Number(s.cantidad || 0), 0)
+}
+
+/**
+ * Stock disponible para recibir nuevas solicitudes.
+ */
+export function stockDisponibleParaSolicitar(productoId) {
+  const producto = productoPorId(productoId)
+
+  if (!producto) return 0
+
+  const cantidad = Number(producto.cantidad)
+
+if (!Number.isFinite(cantidad) || cantidad < 0) {
+  return 0
+}
+
+return Math.max(
+  0,
+  cantidad - unidadesPendientes(productoId)
+)
+}
+
+/**
+ * Stock disponible para aceptar una solicitud específica,
+ * descontando las reservas de las otras solicitudes pendientes.
+ */
+/**
+ * Stock disponible para aceptar una solicitud específica,
+ * descontando las reservas de las otras solicitudes pendientes.
+ */
+export function stockDisponibleParaAceptar(solicitudId) {
+  const solicitud = solicitudPorId(solicitudId)
+
+  if (!solicitud || solicitud.estado !== 'pendiente') {
+    return 0
+  }
+
+  const producto = productoPorId(solicitud.productoId)
+
+  if (!producto) return 0
+
+  const cantidad = Number(producto.cantidad)
+
+  if (!Number.isFinite(cantidad) || cantidad < 0) {
+    return 0
+  }
+
+  const reservadoPorOtros = unidadesPendientes(
+    solicitud.productoId,
+    solicitud.id
+  )
+
+  return Math.max(
+    0,
+    cantidad - reservadoPorOtros
+  )
+}
 
 /** Estados posibles de una solicitud. */
 export const ESTADOS_SOLICITUD = {
@@ -60,15 +129,26 @@ export function solicitudesDe(productorId) {
  */
 export function validarSolicitud(datos, producto) {
   const cantidad = Number(datos.cantidad)
+
+  const disponible = stockDisponibleParaSolicitar(producto.id)
+
   let errorCantidad = ''
-  if (!Number.isInteger(cantidad) || cantidad < 1) errorCantidad = 'Elige al menos 1.'
-  else if (cantidad > producto.cantidad) errorCantidad = `Solo hay ${cantidadConUnidad(producto.cantidad, producto.unidad)} disponibles.`
+
+  if (!Number.isInteger(cantidad) || cantidad < 1) {
+    errorCantidad = 'Elige al menos 1.'
+
+  } else if (cantidad > disponible) {
+    errorCantidad =
+      `Solo quedan ${cantidadConUnidad(disponible, producto.unidad)} disponibles considerando las solicitudes pendientes.`
+  }
+
   return limpiarErrores({
     nombre: requerido(datos.nombre, 'tu nombre'),
     celular: celularValido(datos.celular),
     cantidad: errorCantidad
   })
 }
+
 
 /**
  * Siguiente código legible de solicitud (AG-1001, AG-1002…), guardado en la caché.
@@ -148,12 +228,25 @@ function solicitudPendienteDe(id, productorId) {
  */
 export function aceptarSolicitud(id, productorId) {
   const solicitud = solicitudPendienteDe(id, productorId)
-  descontarInventario(solicitud.productoId, solicitud.cantidad)
+
+  const disponible = stockDisponibleParaAceptar(id)
+
+  if (solicitud.cantidad > disponible) {
+    throw new Error(
+      'No hay suficientes unidades disponibles para aceptar esta solicitud. Actualiza el inventario o rechaza la solicitud.'
+    )
+  }
+
+  descontarInventario(
+    solicitud.productoId,
+    solicitud.cantidad
+  )
+
   solicitud.estado = 'aceptada'
   solicitud.respondidaEn = new Date().toISOString()
+
   return solicitud
 }
-
 /**
  * El productor rechaza la solicitud indicando un motivo.
  * @param {string} id Id de la solicitud.
