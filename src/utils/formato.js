@@ -64,10 +64,10 @@ export function fechaHora(fechaISO) {
 /**
  * Dos primeras letras del nombre de un producto para su imagen de respaldo: "Papa criolla" → "PA".
  * @param {string} nombre Nombre del producto.
- * @returns {string}
+ * @returns {string} "?" si el nombre está vacío.
  */
 export function iniciales(nombre) {
-  return String(nombre ?? '').trim().slice(0, 2).toUpperCase()
+  return String(nombre ?? '').trim().slice(0, 2).toUpperCase() || '?'
 }
 
 /**
