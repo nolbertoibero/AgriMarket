@@ -131,3 +131,9 @@ select.entrada { appearance: none; cursor: pointer; padding-right: 40px;
   .grid-2 { grid-template-columns: 1fr; }
   .titulo-seccion { font-size: 21px; }
 }
+
+/* Accesibilidad: foco visible al navegar con teclado */
+:focus-visible { outline: 3px solid var(--verde-600); outline-offset: 2px; }
+
+/* Color de selección de texto acorde a la marca */
+::selection { background: var(--lima); color: var(--verde-950); }
