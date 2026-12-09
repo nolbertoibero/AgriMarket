@@ -94,7 +94,8 @@ export function stockDisponibleParaAceptar(solicitudId) {
 export const ESTADOS_SOLICITUD = {
   pendiente: { etiqueta: 'Pendiente', clase: 'amarillo' },
   aceptada: { etiqueta: 'Aceptada', clase: 'verde' },
-  rechazada: { etiqueta: 'Rechazada', clase: 'rojo' }
+  rechazada: { etiqueta: 'Rechazada', clase: 'rojo' },
+  cancelada: { etiqueta: 'Cancelada', clase: 'gris' }
 }
 
 /** Motivos de rechazo que puede elegir el productor. */
@@ -115,7 +116,7 @@ export function solicitudPorId(id) {
  * @returns {Object[]}
  */
 export function solicitudesDe(productorId) {
-  const orden = { pendiente: 0, aceptada: 1, rechazada: 1 }
+  const orden = { pendiente: 0, aceptada: 1, rechazada: 1, cancelada: 1 }
   return solicitudes.items
     .filter((s) => s.productorId === productorId)
     .sort((a, b) => orden[a.estado] - orden[b.estado] || b.creadaEn.localeCompare(a.creadaEn))
@@ -259,6 +260,31 @@ export function rechazarSolicitud(id, productorId, motivo) {
   solicitud.estado = 'rechazada'
   solicitud.motivoRechazo = motivo
   solicitud.respondidaEn = new Date().toISOString()
+  return solicitud
+}
+
+/**
+ * El consumidor cancela una solicitud que sigue pendiente.
+ * Libera las unidades reservadas y avisa al productor.
+ * @param {string} id Id de la solicitud.
+ * @returns {Object} Solicitud actualizada.
+ */
+export function cancelarSolicitud(id) {
+  const registro = misSolicitudes.items.find((m) => m.id === id)
+  const solicitud = solicitudPorId(id)
+  if (!registro || !solicitud) throw new Error('Solo puedes cancelar solicitudes hechas desde este dispositivo.')
+  if (solicitud.estado !== 'pendiente') throw new Error('Esta solicitud ya fue respondida.')
+
+  solicitud.estado = 'cancelada'
+  solicitud.respondidaEn = new Date().toISOString()
+  registro.estadoVisto = 'cancelada'
+
+  notificar({
+    productorId: solicitud.productorId,
+    solicitudId: solicitud.id,
+    titulo: `Solicitud cancelada: ${solicitud.producto.nombre}`,
+    mensaje: `${solicitud.consumidor.nombre} canceló su solicitud ${solicitud.codigo} de ${cantidadConUnidad(solicitud.cantidad, solicitud.producto.unidad)}.`
+  })
   return solicitud
 }
 

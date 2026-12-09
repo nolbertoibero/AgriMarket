@@ -5,11 +5,13 @@
  * - El estado se actualiza solo cuando el productor responde (aunque sea en otra pestaña).
  * - Si es aceptada, muestra el contacto del productor y un botón de WhatsApp.
  */
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CircleCheck, Clock, CircleX, MessageCircle, Phone, MapPin, ClipboardList, Store, Inbox } from 'lucide-vue-next'
+import { CircleCheck, Clock, CircleX, MessageCircle, Phone, MapPin, ClipboardList, Store, Inbox, X } from 'lucide-vue-next'
 import InsigniaEstado from '../../components/InsigniaEstado.vue'
-import { solicitudPorId, productorDeSolicitud, marcarRespuestasVistas } from '../../stores/solicitudes.js'
+import ModalBase from '../../components/ModalBase.vue'
+import { solicitudPorId, productorDeSolicitud, marcarRespuestasVistas, cancelarSolicitud } from '../../stores/solicitudes.js'
+import { avisar } from '../../stores/avisos.js'
 import { pesos, cantidadConUnidad, fechaHora, enlaceWhatsApp } from '../../utils/formato.js'
 
 const props = defineProps({
@@ -32,7 +34,8 @@ const pasos = computed(() => {
   const respuesta = {
     pendiente: { titulo: 'Esperando respuesta del productor', texto: 'Te avisaremos aquí cuando acepte o rechace tu solicitud.', icono: Clock, estado: 'actual' },
     aceptada: { titulo: 'Solicitud aceptada', texto: `${fechaHora(s.respondidaEn)} · Escríbele al productor para acordar entrega y pago.`, icono: CircleCheck, estado: 'hecho' },
-    rechazada: { titulo: 'Solicitud rechazada', texto: `${fechaHora(s.respondidaEn)} · Motivo: ${s.motivoRechazo || 'no indicado'}.`, icono: CircleX, estado: 'rechazado' }
+    rechazada: { titulo: 'Solicitud rechazada', texto: `${fechaHora(s.respondidaEn)} · Motivo: ${s.motivoRechazo || 'no indicado'}.`, icono: CircleX, estado: 'rechazado' },
+    cancelada: { titulo: 'Solicitud cancelada', texto: `${fechaHora(s.respondidaEn)} · La cancelaste tú.`, icono: CircleX, estado: 'cancelado' }
   }[s.estado]
   return [{ titulo: 'Solicitud enviada', texto: fechaHora(s.creadaEn), icono: CircleCheck, estado: 'hecho' }, respuesta]
 })
@@ -41,6 +44,20 @@ const pasos = computed(() => {
 const mensaje = computed(() =>
   solicitud.value ? `Hola, soy ${solicitud.value.consumidor.nombre}. Me aceptaste la solicitud ${solicitud.value.codigo} en AgriMarket (${cantidadConUnidad(solicitud.value.cantidad, solicitud.value.producto.unidad)} de ${solicitud.value.producto.nombre}). ¿Cómo coordinamos la entrega?` : ''
 )
+
+/** true mientras se muestra la confirmación de cancelación. */
+const cancelando = ref(false)
+
+/** Cancela la solicitud pendiente y libera las unidades reservadas. */
+function confirmarCancelacion() {
+  try {
+    cancelarSolicitud(solicitud.value.id)
+    avisar('info', `Cancelaste la solicitud ${solicitud.value.codigo}.`)
+  } catch (e) {
+    avisar('error', e.message)
+  }
+  cancelando.value = false
+}
 
 // El consumidor ya vio el estado actual: se apaga el contador del encabezado
 onMounted(marcarRespuestasVistas)
@@ -92,10 +109,21 @@ watch(() => solicitud.value?.estado, marcarRespuestasVistas)
         </div>
       </div>
 
+      <button v-if="solicitud.estado === 'pendiente'" class="btn btn--peligro" @click="cancelando = true"><X :size="18" /> Cancelar solicitud</button>
+
       <div class="acciones">
         <RouterLink to="/mis-solicitudes" class="btn btn--secundario"><ClipboardList :size="18" /> Ver mis solicitudes</RouterLink>
         <RouterLink to="/" class="btn btn--suave"><Store :size="18" /> Seguir comprando</RouterLink>
       </div>
+
+      <ModalBase v-if="cancelando" titulo="Cancelar solicitud" @cerrar="cancelando = false">
+        <h2 class="modal-titulo">¿Cancelar esta solicitud?</h2>
+        <p class="texto-2">{{ productor?.finca }} verá que cancelaste tu pedido de {{ solicitud.producto.nombre }}. Esta acción no se puede deshacer.</p>
+        <div class="modal-acciones">
+          <button class="btn btn--secundario" @click="cancelando = false">Volver</button>
+          <button class="btn btn--peligro" @click="confirmarCancelacion">Cancelar solicitud</button>
+        </div>
+      </ModalBase>
     </article>
   </div>
 </template>
@@ -125,5 +153,8 @@ watch(() => solicitud.value?.estado, marcarRespuestasVistas)
 .contacto p:not(.etiqueta-seccion) { display: flex; align-items: center; gap: 6px; }
 .contacto__acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modal-titulo { font-size: 21px; font-weight: 800; margin-bottom: 6px; padding-right: 40px; }
+.modal-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
 @media (max-width: 520px) { .acciones { grid-template-columns: 1fr; } }
+@media (max-width: 420px) { .modal-acciones { grid-template-columns: 1fr; } }
 </style>
