@@ -49,6 +49,6 @@ function restablecer() {
 .pie__lema { margin-top: 10px; }
 .pie__copy { margin-top: 4px; font-size: 12.5px; opacity: .7; }
 .pie__datos { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.pie__boton { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 99px; padding: 7px 14px; cursor: pointer; font-size: 13.5px; font-weight: 600; }
+.pie__boton { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 99px; padding: 7px 14px; cursor: pointer; font-size: 13.5px; font-weight: 600; transition: background .2s ease; }
 .pie__boton:hover { background: rgba(255,255,255,.1); }
 </style>
